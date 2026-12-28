@@ -15,14 +15,13 @@ The topic is the team's graduation project. Work that existed before this course
 | Prior-work snapshot | [docs/PRIOR_WORK.md](docs/PRIOR_WORK.md) |
 | Individual responsibilities | [docs/RACI.md](docs/RACI.md) |
 | Repository and task board | this file, [Issues](https://github.com/Siirio/grain-moisture-capstone/issues) |
-| AI Use Statement | [docs/ai-log.md](docs/ai-log.md) |
 
 ## Assignment 2 evidence
 
 | Deliverable | Document |
 | --- | --- |
 | Literature review, comparison matrix, baseline and technology stack, references | [docs/LITERATURE_AND_STACK.md](docs/LITERATURE_AND_STACK.md) |
-| AI Use Statement | [docs/ai-log.md](docs/ai-log.md) |
+| Report as submitted | [docs/Assignment2_Literature_Review_and_Stack_Justification_Mirzanov.docx](docs/Assignment2_Literature_Review_and_Stack_Justification_Mirzanov.docx) |
 
 ## Team
 
