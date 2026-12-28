@@ -1,244 +1,207 @@
 # Review of Literature, Existing Solutions, and Baseline and Technology Stack Justification
 
-**Project:** Grain Moisture Forecast System  
-**Course:** Capstone Project (CP 2026), Astana IT University  
-**Student:** Mirzanov Temirlan, SE-2418 (team: Nurlybek Nurzhan, SE-2430; Amangeldi Alisher, SE-2428)  
-**Supervisor:** Senior Lecturer Nursultan Khaimuldin  
-**Date:** 28 December 2026
+Project: Grain Moisture Forecast System  
+Course: Capstone Project (CP 2026), Astana IT University  
+Student: Mirzanov Temirlan, SE-2418  
+Team: Nurlybek Nurzhan (SE-2430), Amangeldi Alisher (SE-2428)  
+Supervisor: Senior Lecturer Nursultan Khaimuldin  
+Date: 28 December 2026
 
-# Part A. Review of literature and existing solutions
+## 1. Problem
 
-## A.1 Problem framing
+Ripe wheat keeps gaining and losing moisture while it stands in the field, depending on the weather. To decide when to harvest, a farmer usually has a reading from a handheld meter for today and a general weather forecast. Neither of them says what the moisture in this particular field will be in a week [1]. If the grain is cut too wet, the farmer pays for drying. If the farmer waits, rain may come and the quality may drop [1].
 
-**Core problem.** After ripening, the moisture of wheat standing in the field changes with the weather. A farmer has a handheld meter reading for today and a general weather forecast, but no estimate of the moisture of their own field over the next week [1]. Harvesting above the threshold means drying costs; waiting adds the risk of rain and lower quality [1].
+Our users are grain farmers in Kazakhstan, and also agronomists and farm managers who decide in what order the fields are harvested [1].
 
-**Users.** Grain farmers in Kazakhstan who choose the harvest day; agronomists and farm managers who order fields for harvest [1].
+The project works within several limits. We forecast only ripe wheat, with a harvest threshold of 14% moisture that can be changed in the settings [1]; extension guidance gives 13 to 14% for safe storage [2]. The forecast has to cover 7 to 10 days and show a lower and an upper value for each day, and a reading must be saved even if the weather service is down [1]. We have no paired field readings from Kazakhstan yet, so we cannot claim any accuracy for a real field [1], [3]. Finally, the team is three students, and during the course we build only the features that the MVP marks as Must [4].
 
-**Domain constraints.**
+We judge the forecast mainly by the mean absolute error (MAE), in percentage points of moisture on a wet basis, at 1, 3, 5 and 10 days [3]. To see whether the model is worth using, we compare its MAE with that of a simple baseline: skill = 1 - MAE(model) / MAE(baseline). Two further measures are the error, in days, of the predicted first day at or below the threshold, and the share of observed values that fall inside the forecast range [3].
 
-| ID | Constraint | Source |
-| --- | --- | --- |
-| C1 | Ripe wheat; threshold 14% moisture, configurable (13 to 14% is the guide value for safe storage [31]) | [1], [31] |
-| C2 | Forecast for 7 to 10 days with a lower and an upper value for each day | [1] |
-| C3 | No paired field readings from Kazakhstan exist yet, so no accuracy can be claimed for a real field | [1], [3] |
-| C4 | A reading must be stored even when the weather source fails | [1] |
-| C5 | Three students; only the MVP Must items are built within the course | [2] |
+## 2. Related work and existing solutions
 
-**Primary evaluation metrics** [3].
+We chose five items: two published forecasting methods, one thesis with wheat drying data, one commercial platform and one public service in Kazakhstan.
 
-| Metric | Definition | Horizons |
-| --- | --- | --- |
-| MAE | Mean absolute error, percentage points of moisture (wet basis) | 1, 3, 5, 10 days |
-| Skill | 1 - MAE(model) / MAE(baseline B0) | 1, 3, 5, 10 days |
-| Day error | Forecast minus observed first day at or below the threshold, in days | Pairs that cross the threshold |
-| Coverage | Share of observed values inside the forecast range, compared with its nominal level | 1, 3, 5, 10 days |
+### 2.1 Dry-down models and the Iowa State calculator
 
-## A.2 Sources and solutions
+Martinez-Feria et al. modelled how maize and soybean grain dries in the field, using 102 maize and 36 soybean cases from Iowa, Minnesota and North Dakota [5]. They report a root mean square error (RMSE) of 1.8% grain moisture for maize and 6.7% for soybean. In these models (Henderson-Perry and Page forms) the moisture moves from a measured starting value towards the equilibrium moisture of the air, which is calculated from relative humidity and mean daily temperature [5]. Iowa State University offers a web calculator for corn built on the same idea: the user picks a location, enters one reading with its date and gets a projection for the next 5 and 10 days [6].
 
-Five items were selected: two peer-reviewed forecasting methods, one wheat field-drying thesis, one commercial platform and one state service.
+For our purpose the main problem is the crop. The coefficients were fitted on maize and soybean in the US Midwest [5], so we cannot use them for wheat in Kazakhstan. The model also has no term for grain getting wet again after rain or dew, and the authors warn that estimating humidity from temperature may fail in arid places [5]. The calculator page does not combine the moisture projection with forecast rain [6].
 
-### S1. Dry-down algorithms and the Iowa State Corn DryDown Calculator [4], [5]
+### 2.2 Satellite-based forecasting for rice
 
-**What it achieves.** Martinez-Feria et al. predicted how maize and soybean grain dries in the field, on 102 maize and 36 soybean genotype-by-environment cases from Iowa, Minnesota and North Dakota, with moisture RMSE of 1.8% for maize and 6.7% for soybean [4]. The Iowa State calculator puts such a method in a web tool: the user picks a location, enters one moisture reading and its date, and receives a projection for the next 5 and 10 days [5].
+Brinkhoff et al. forecast the moisture of rice in Australian fields 0 to 28 days ahead, with an RMSE of 1.6 to 2.6% [7]. They fit a ridge regression to Sentinel-2 vegetation indices and accumulated temperature, using 1,620 samples from 247 sites collected in 2022 to 2024, and test it by leaving one year out. Ridge regression did better than Lasso, random forest and LightGBM. The date when rice reaches 22% moisture was predicted with an RMSE of 6.6 days [7].
 
-**How it works.** Grain moisture moves from a measured starting value toward the equilibrium moisture of the air (Henderson-Perry and Page forms); the equilibrium moisture is calculated from relative humidity and daily mean temperature [4].
+The evaluation is careful, but we cannot repeat the method. It needs a large set of labelled field samples that we do not have, it was built for rice, and its errors were measured with observed weather instead of the forecast a farmer would actually see [7].
 
-**Where it falls short for this project.** The models are fitted for maize and soybean in the US Midwest and the calculator covers only corn [4], [5], so the coefficients cannot be reused for wheat in Kazakhstan. The model has no rewetting term for rain or dew and needs a measured starting moisture; the authors also note that estimating humidity from temperature may not work in arid places [4]. The tool page shows no rule that combines moisture with forecast rain [5].
+### 2.3 Field drying of soft winter wheat
 
-### S2. Satellite and weather regression for rice (Brinkhoff et al.) [6]
+In a master's thesis at Purdue University, Thomas followed ten soft winter wheat cultivars in Indiana in 2012 and 2013, from about 40% down to about 10% moisture [8]. Drying is described through growing degree days (GDD) after heading: moisture fell by 2.1% per 10 GDD in the drought year 2012 and by 1.4% per 10 GDD in the cooler, wetter 2013 [8]. These are the closest wheat data to the harvest range that our team has found [3].
 
-**What it achieves.** It forecasts field rice moisture 0 to 28 days ahead with an RMSE of 1.6 to 2.6% and predicts the date of the 22% harvest moisture with an RMSE of 6.6 days [6].
+The work studies grain quality and germination and was not meant as a forecasting tool. The two years differ by a factor of about 1.5, which suggests to us that temperature sums alone are not enough. It is also winter wheat from a different climate than northern Kazakhstan [8]. We expect to digitise the values from the figures or ask the author for them [3].
 
-**How it works.** Ridge regression on Sentinel-2 vegetation indices and accumulated temperature, trained on 1,620 samples from 247 sites (2022 to 2024) and tested by leaving one year out; ridge did better than Lasso, random forest and LightGBM [6].
+### 2.4 EOSDA Crop Monitoring
 
-**Where it falls short.** The crop is rice in Australia. The method needs hundreds of labelled field samples, which this project does not have (C3), and its reported horizon errors were obtained with observed weather, not with the forecast a farmer sees [6].
+EOSDA Crop Monitoring is a commercial platform that builds a timeline of growth stages from the sowing date and shows a recommended harvest date 14 days before the optimal time [9]. Its mobile app works with multispectral satellite images [10]. Sign-up is free, and the paid plans depend on the farm area (Essential up to 1,000 ha, Enterprise over 5,000 ha), but prices are not published [11].
 
-### S3. Field drying of soft winter wheat (Thomas, Purdue thesis) [7]
+On the pages we read there is no grain moisture value and no way to enter a meter reading [9], [10]. The method and its error are not described there either, so we cannot compare it with our model.
 
-**What it achieves.** It follows the grain of ten soft winter wheat cultivars (five soft red, five soft white) in Indiana in 2012 and 2013, from about 40% down to about 10% moisture [7]. It is the closest wheat data to the harvest range that the team has found [3].
+### 2.5 Kazhydromet AgroData
 
-**How it works.** Moisture is related to growing degree days (GDD) after heading: it fell by 2.1% per 10 GDD in the drought year 2012 and by 1.4% per 10 GDD in the cooler and wetter 2013 [7].
+AgroData is a free online service of Kazhydromet, the national hydrometeorological service. It gives weather forecasts, recommended sowing dates and data on productive soil moisture [12]. Kazhydromet also publishes yearly forecasts of when spring grain will mature, for the whole country or for the grain-growing zone [13]. This is local and free, but the maturity dates are not given per field, and we found no forecast of grain moisture [12], [13].
 
-**Where it falls short.** It is a study of grain quality and germination, not a forecast tool. Temperature sums alone leave a 1.5 times difference in drying rate between the two years (our reading of the reported rates), and the wheat is soft winter wheat in Indiana, not spring wheat in northern Kazakhstan [7]. The team expects the values to be digitized from figures or requested from the author [3].
+### 2.6 What these have in common, and the gap
 
-### S4. EOSDA Crop Monitoring (commercial) [8], [9]
+A measured starting value plus a drying rate that depends on the weather is enough to project field drying from a single reading, and it needs the least local data (section 2.1). Methods that learn from data can be accurate, but they pay for it in samples: the result for rice rests on 1,620 of them [7], and hybrid crop and machine learning models also need local data over many years [14].
 
-**What it achieves.** It builds a growth-stage (BBCH) timeline from the sowing date and shows a recommended harvest date 14 days before the optimal harvest time [8]. Its app uses multispectral satellite imagery [9].
+Three difficulties come up repeatedly. Results do not transfer between crops and regions, and none of the sources gives coefficients for spring wheat in Kazakhstan. The advice is either regional (AgroData) or a date without a moisture value (EOSDA). And accuracy is easy to overstate: random splits look better than they should when neighbouring samples are similar [15], and tests with observed weather are more favourable than real use. For this reason we plan to hold out whole seasons and to use archived forecasts [3], [16].
 
-**How it works.** A cloud platform with a crop-stage model and satellite monitoring [8], [9].
+In the sources we reviewed we did not find a moisture forecast for an individual wheat field in Kazakhstan that starts from the farmer's own reading, shows a range and takes rain into account when it suggests a harvest day. Our MVP addresses this engineering gap with a physical drying model [4]. The research question, namely the coefficients and accuracy for spring wheat, remains open until we have paired field readings.
 
-**Where it falls short.** The reviewed pages show a date but no grain moisture value and no place to enter a meter reading [8], [9]. Sign-up is free and paid tiers are set by area (Essential up to 1,000 ha, Enterprise over 5,000 ha), without published prices [32]. The method and its error are not published on those pages, so it cannot be reproduced or compared by MAE.
+## 3. Comparison matrix
 
-### S5. Kazhydromet AgroData (state service, Kazakhstan) [10], [11]
+<!--landscape-->
 
-**What it achieves.** It gives farmers weather forecasts, recommended sowing dates and productive soil moisture reserves free of charge [10]. Kazhydromet also publishes yearly forecasts of maturation dates of spring grain for the country or the grain-growing zone [11].
+Table 1. Comparison of the reviewed sources and solutions
 
-**How it works.** A web service fed by the national meteorological network [10].
+| Source | Approach | Key strength | Limitations | Performance | Cost and licence | Fit to our project |
+| --- | --- | --- | --- | --- | --- | --- |
+| Martinez-Feria et al. and Iowa State calculator [5], [6] | Measured reading plus weather-driven drying rate; 5 and 10 day projection | Needs only one reading; working web tool | Maize and soybean coefficients; no rewetting by rain or dew | RMSE 1.8% (maize), 6.7% (soybean) | Public web tool; article under CC BY 4.0 | Structure can be reused; coefficients cannot |
+| Brinkhoff et al. [7] | Ridge regression on Sentinel-2 indices and accumulated temperature; 0 to 28 days | Error reported across horizons; leave-one-year-out test | Needs many labelled samples and cloud-free images; rice only | RMSE 1.6 to 2.6%; harvest date RMSE 6.6 days | Article under CC BY 4.0; data confidential | Cannot be built without local samples |
+| Thomas [8] | Field sampling; drying related to growing degree days | Wheat, 40% to 10% moisture, ten cultivars, two years | Temperature sums only; winter wheat in Indiana | 2.1% and 1.4% moisture per 10 GDD; no forecast error | University repository | Useful for checking the model structure |
+| EOSDA Crop Monitoring [9], [10] | Satellite images and growth stage model | Field-level harvest date 14 days ahead | No moisture value or user reading on the pages reviewed | Error not published | Free sign-up; paid plans without listed prices [11] | Gives no moisture range; cannot be tested by MAE |
+| Kazhydromet AgroData [12], [13] | National weather data and agronomic forecasts | Free and local | Maturity dates for large zones; no moisture forecast | Error not published | Free state service | Covers spring grain but not a single field |
 
-**Where it falls short.** The maturation forecast is national or zonal [11], not for one field, and the reviewed pages show no grain moisture forecast [10], [11].
+<!--portrait-->
 
-## A.3 Synthesis and gap
+For us the most important column is the last one. A method that cannot be adapted to wheat without local labelled data can be neither built nor checked within this course, however good its published numbers are.
 
-**Recurring patterns.**
+## 4. Baseline and technology stack
 
-1. **A measured start plus a weather-driven rate** is enough to project field drying from one reading (S1), and it is the structure that needs the least local data.
-2. **Data-driven accuracy costs labelled samples**: the 1.6 to 2.6% RMSE of S2 rests on 1,620 samples [6]; hybrid process and ML models also need multi-year local data [12].
-3. **Weather is the input in every forecasting method reviewed** (S1, S2), so forecast error enters the moisture error.
+### 4.1 Baseline
 
-**Common bottlenecks.**
+Our baseline, called B0, assumes that moisture does not change [3]. If m0 is the reading taken on day t0, then for every horizon h from 1 to 10 days:
 
-1. **Crop and region transfer.** S1 is maize, S2 is rice, S3 is winter wheat in Indiana. None supplies coefficients for spring wheat in Kazakhstan.
-2. **Granularity.** The local service (S5) advises by zone; the field-level product (S4) gives a date without a moisture value.
-3. **Validation.** Random splits overstate accuracy when neighbouring samples are alike [13], and tests on observed weather are more optimistic than real use, so whole seasons have to be held out and archived forecasts used [3], [14].
+`B0(t0 + h) = m0`
 
-**Gap addressed.** In the reviewed items we found no field-level moisture forecast for wheat in Kazakhstan that starts from the farmer's own meter reading, shows a range, and applies a harvest rule that also considers rain; the dry-down model closest to ours has no rewetting term [4]. The MVP fills this engineering gap with a physical drying model [2]. The research gap, coefficients and accuracy for spring wheat, stays open until paired field readings exist (C3).
+It is evaluated as follows [3]. We take pairs of readings from the same field, made with the same type of meter and at most 10 days apart. Rules for excluding a pair, for example a reading taken on wet grain, are written down before the run. The MAE is computed separately for horizons of 1, 3, 5 and 10 days. Whole seasons or whole farms are held out, never randomly chosen rows [15]. The models that are compared with the baseline receive only the forecasts that were available on day t0 [16]. Every result is recorded with its data source, method, code version, metric and conditions.
 
-# Part B. Comparison matrix
+A second baseline, B1, lets moisture fall by a constant amount r per day, but not below the lowest value seen in the training data:
 
-| Criterion | S1 Dry-down algorithms and ISU calculator [4], [5] | S2 Rice regression [6] | S3 Wheat drying thesis [7] | S4 EOSDA [8], [9] | S5 AgroData [10], [11] |
-| --- | --- | --- | --- | --- | --- |
-| K1 Approach | Starting reading plus weather-driven drying rate | Ridge regression on Sentinel-2 indices and accumulated temperature | Daily field sampling against weather | Satellite imagery and crop-stage (BBCH) model | National meteorological data and agronomic forecasts |
-| K2 Key strength | Needs one reading; working web tool | Error reported across horizons; leave-one-year-out test | Wheat, 40% to 10% moisture, ten cultivars, two years | Field-level advice 14 days ahead | Local, free |
-| K3 Limitation or failure mode | No rewetting by rain or dew; maize and soybean coefficients | Needs labelled samples and cloud-free imagery; rice only | Temperature sums only; rate differs 1.5 times between years | No moisture value or user reading on the reviewed pages | Zonal maturation dates; no moisture forecast |
-| K4 Performance | RMSE 1.8% maize, 6.7% soybean [4] | RMSE 1.6 to 2.6% for 0 to 28 days; harvest date 6.6 days | 2.1% and 1.4% moisture per 10 GDD; no forecast error | Forecast error not published on the reviewed pages | Forecast error not published on the reviewed pages |
-| K5 Forecast horizon | 5 and 10 days [5] | 0 to 28 days | None (observations) | Harvest date 14 days in advance | Seasonal dates |
-| K6 Input from the farmer | Location, one reading and date | Field location; model needs training samples | Not applicable | Sowing date | None |
-| K7 Cost and licence | Public web tool; article CC BY 4.0 [4] | Article CC BY 4.0; data confidential [6] | University repository thesis | Free sign-up; paid tiers, price not published [32] | Free state service [10] |
-| K8 Fit to C1 to C3 | C1 no (maize), C2 up to 10 days without our harvest rule, C3 usable as structure | C1 no (rice), C3 no | C1 partial (winter wheat), C2 no, C3 usable for checking model structure | C1 partial, C2 no moisture range, C3 not testable | C1 partial (spring grain), C2 no, C3 not testable |
+`B1(t0 + h) = max(m_floor, m0 - r * h)`
 
-**Highest-weight criterion:** K8, and within it C1 with C3. A method that cannot be adapted to wheat without local labelled data cannot be built or checked in this course.
+The rate r is fitted on the training seasons. B1 shows whether using the weather adds anything to an average drying rate [3].
 
-# Part C. Baseline and technology stack
+The physical model is accepted only if its skill against B0 is above zero on held-out seasons, at the horizons that the application presents as reliable [3]. If it is not, we report that, shorten the reliable horizon to the range where the model still wins, and do not add a machine learning correction [3], [4]. There are no field pairs from Kazakhstan so far, so we do not yet report a value for B0. The first runs will use published wheat drying data [8] and can only check the structure of the model [3].
 
-## C.1 Baseline benchmark
+### 4.2 Technology stack
 
-**B0, "moisture does not change"** [3]. For a reading m0 taken on day t0, the forecast for every horizon h is:
+We have not measured latency, memory use or running cost yet. The choices below are therefore based on the project limits and on official documentation.
 
-`m_B0(t0 + h) = m0`, for h = 1 ... 10
+Table 2. Baseline and technology stack
 
-**Reproduction protocol** [3].
-
-1. **Data:** pairs of readings of one field with the same meter type, at most 10 days apart. Exclusion rules (for example a reading taken with dew) are written before the run.
-2. **Error:** `MAE(h) = (1/n) * sum |m_observed(t0 + h) - m_forecast(t0 + h)|` for h = 1, 3, 5, 10.
-3. **Split:** whole seasons or whole farms are held out, never random rows [13].
-4. **Weather for the compared models:** archived forecasts available at time t0 [14], so the models see what a farmer would have seen.
-5. **Report:** data source and version, method, code commit, metric and conditions for each result.
-
-**Second baseline B1:** `m(t0 + h) = max(m_floor, m0 - r * h)`, where r is one constant daily drying rate fitted on the training seasons and m_floor the lowest moisture seen in them. It shows whether weather adds anything to an average rate [3].
-
-**Minimum threshold.** The physical model M1 is accepted only if Skill against B0 is above zero at the horizons shown as reliable, on held-out seasons [3]. If it is not, the MVP does not claim a forecast advantage: the result is reported, the reliable horizon is shortened to where M1 still wins, and the machine learning correction stays out [2], [3].
-
-**Current state.** No field pairs from Kazakhstan exist, so no B0 value is reported yet. The first runs use published wheat drying data [7] and test model structure only, not accuracy for a real field [3].
-
-## C.2 Technology stack
-
-No latency, memory or cost measurements of this system exist yet. The justifications below rest on project constraints, documented capabilities and official requirements.
-
-| Layer | Chosen | Rejected alternative | Justification and evidence |
+| Layer | Chosen | Rejected alternative | Reason |
 | --- | --- | --- | --- |
-| Baseline | B0 persistence, with B1 constant rate | A trained ML model as the baseline | B0 needs one reading and no fitted parameter. A trained model needs labelled pairs, and there are none (C3) [3] |
-| Backend language and framework | Java 21, Spring Boot (Apache 2.0) | Python FastAPI as the only backend | Spring Boot 4.2.0 supports Java 17 to 27, so Java 21 is inside the range [15]; scheduling is built in [16]. A single Python backend would remove one service but contradicts the team's approved split between application data and research code [17] |
-| Model service and processing engine | Python, FastAPI, SciPy for numerical integration | Model written in Java with Hipparchus | Drying equations are integrated with `solve_ivp` [18] and coefficients fitted in the same language; FastAPI validates requests and publishes an OpenAPI description [19]. Hipparchus also solves ODEs [20], but every change of the research model would then have to be ported |
-| Service integration | REST with JSON, versioned `/forecast` contract | gRPC with Protocol Buffers | One request and one response of at most 10 days need no streaming; JSON is readable in tests, while gRPC adds schema compilation on both sides [17], [21] |
-| Data storage | PostgreSQL with PostGIS | MongoDB | Users, fields, readings and forecasts are linked records that need foreign keys [22]; PostGIS stores field points or boundaries in the same database [23]. MongoDB supports geospatial queries [24], but ownership between documents has to be designed in the application [17] |
-| Weather source | Open-Meteo forecast and Historical Forecast API | Kazhydromet data | Open-Meteo gives up to 16 days of forecast and archived forecasts for testing (GFS from March 2021) [14]; its free tier allows fewer than 10,000 calls a day and 300,000 a month, for non-commercial use, with CC BY 4.0 attribution [25]. No public API of Kazhydromet for this use was found on the reviewed pages [10] |
-| Web client | React with Vite (both MIT) | Next.js | The page calls only the Java API, so server rendering would add a second server [17], [26], [27], [33] |
-| Deployment | One host with Docker Compose | Kubernetes | Compose supports single-server production [28]. Kubernetes set up with kubeadm requires 2 GB of RAM on every machine and at least 2 CPUs on a control-plane machine before the application runs [29], and the MVP has no load that needs a cluster [2] |
+| Baseline | No change (B0), plus constant rate (B1) | A trained machine learning model | B0 has no fitted parameters. A trained model needs labelled pairs, which we do not have [3]. |
+| Backend | Java 21 with Spring Boot | Python (FastAPI) as the only backend | Spring Boot 4.2.0 supports Java 17 to 27 [17] and has built-in scheduling [18]. One Python backend would be simpler, but the team agreed to keep application data apart from research code [19]. |
+| Model service | Python with FastAPI and SciPy | The model in Java with Hipparchus | SciPy integrates the drying equations [20] and the coefficients are fitted in the same language; FastAPI validates requests and documents the API [21]. Hipparchus can also solve such equations [22], but every change in the research model would have to be ported. |
+| Communication | REST with JSON and a versioned `/forecast` contract | gRPC | One request and a response of at most 10 days need no streaming. JSON is easy to read in tests, while gRPC adds a code generation step on both sides [19], [23]. |
+| Database | PostgreSQL with PostGIS | MongoDB | Users, fields, readings and forecasts are related records that need foreign keys [24], and PostGIS keeps field locations in the same database [25]. MongoDB supports geographic queries [26], but ownership rules would have to be written in the application [19]. |
+| Weather data | Open-Meteo | Kazhydromet | Open-Meteo offers up to 16 days of forecast and an archive of past forecasts (GFS from March 2021) [16]. Non-commercial use is free below 10,000 calls a day and 300,000 a month, with attribution (CC BY 4.0) [27]. We found no public Kazhydromet API [12]. |
+| Web client | React with Vite | Next.js | The site only calls the Java API, so server rendering would add a second server [19], [28], [29], [30]. |
+| Deployment | One server with Docker Compose | Kubernetes | Docker documents Compose for a single server [31]. Kubernetes installed with kubeadm needs 2 GB of RAM per machine and 2 CPUs for the control plane before our application even starts [32], and our MVP has no load that calls for a cluster [4]. |
 
-**Licence cost.** PostgreSQL [30] and Spring Boot [15] use permissive open-source licences and PostGIS uses GPL version 2 or later [23], so these parts have no licence fee. Hosting is not budgeted or chosen yet [17].
+None of the main components requires a licence fee: PostgreSQL and Spring Boot have permissive open-source licences [17], [33], and PostGIS is under the GPL [25]. Hosting has not been chosen or budgeted yet [19]. The price of this design is two backend languages, so two builds and a network call that can fail. We limit this with a single internal contract, by saving the reading before the model is called, and by marking the last forecast as outdated when the call fails [1], [19].
 
-**Known cost of the choice.** Two backend languages mean two builds and a network call that can fail. The limit is one internal contract, stored readings before the model is called, and an "outdated" state for the last forecast [1], [17].
-
-# Part D. References (IEEE)
+## References
 
 [1] Grain Moisture Forecast System team, "Project Charter," capstone repository, 2026. [Online]. Available: https://github.com/Siirio/grain-moisture-capstone/blob/main/docs/CHARTER.md
 
-[2] Grain Moisture Forecast System team, "Agreed MVP," capstone repository, 2026. [Online]. Available: https://github.com/Siirio/grain-moisture-capstone/blob/main/docs/MVP.md
+[2] W. Wilcke and K. J. Hellevang, "Drying wheat and barley," Univ. of Minnesota Extension. [Online]. Available: https://extension.umn.edu/agriculture/crop-production/small-grains/drying-wheat-and-barley
 
 [3] Grain Moisture Forecast System team, "Verification and Evaluation Plan," graduation project repository (private), commit 643113d, 2026.
 
-[4] R. A. Martinez-Feria, M. A. Licht, R. A. Ordóñez, J. L. Hatfield, J. A. Coulter, and S. V. Archontoulis, "Evaluating maize and soybean grain dry-down in the field with predictive algorithms and genotype-by-environment analysis," Sci. Rep., vol. 9, art. 7167, 2019, doi: 10.1038/s41598-019-43653-1.
+[4] Grain Moisture Forecast System team, "Agreed MVP," capstone repository, 2026. [Online]. Available: https://github.com/Siirio/grain-moisture-capstone/blob/main/docs/MVP.md
 
-[5] Iowa State University Extension and Outreach, "The Corn DryDown Calculator: a tool to guide harvest timing." [Online]. Available: https://crops.extension.iastate.edu/post/corn-drydown-calculator-tool-guide-harvest-timing
+[5] R. A. Martinez-Feria, M. A. Licht, R. A. Ordóñez, J. L. Hatfield, J. A. Coulter, and S. V. Archontoulis, "Evaluating maize and soybean grain dry-down in the field with predictive algorithms and genotype-by-environment analysis," Sci. Rep., vol. 9, art. 7167, 2019, doi: 10.1038/s41598-019-43653-1.
 
-[6] J. Brinkhoff, B. W. Dunn, T. Dunn, A. Schultz, and J. Hart, "Forecasting field rice grain moisture content using Sentinel-2 and weather data," Precis. Agric., vol. 26, art. 28, 2025, doi: 10.1007/s11119-025-10228-2.
+[6] Iowa State University Extension and Outreach, "The Corn DryDown Calculator: a tool to guide harvest timing." [Online]. Available: https://crops.extension.iastate.edu/post/corn-drydown-calculator-tool-guide-harvest-timing
 
-[7] K. L. Thomas, "Effects of wheat grain moisture: Quality, germination, and relationship to accumulated growing degree days," M.S. thesis, Purdue Univ., West Lafayette, IN, USA, 2014. [Online]. Available: https://docs.lib.purdue.edu/open_access_theses/271
+[7] J. Brinkhoff, B. W. Dunn, T. Dunn, A. Schultz, and J. Hart, "Forecasting field rice grain moisture content using Sentinel-2 and weather data," Precis. Agric., vol. 26, art. 28, 2025, doi: 10.1007/s11119-025-10228-2.
 
-[8] EOS Data Analytics, "EOSDA Crop Monitoring: key functions." [Online]. Available: https://eos.com/products/crop-monitoring/key-functions/
+[8] K. L. Thomas, "Effects of wheat grain moisture: Quality, germination, and relationship to accumulated growing degree days," M.S. thesis, Purdue Univ., West Lafayette, IN, USA, 2014. [Online]. Available: https://docs.lib.purdue.edu/open_access_theses/271
 
-[9] Apple App Store, "EOSDA Crop Monitoring." [Online]. Available: https://apps.apple.com/app/id1474361532
+[9] EOS Data Analytics, "EOSDA Crop Monitoring: key functions." [Online]. Available: https://eos.com/products/crop-monitoring/key-functions/
 
-[10] RSE Kazhydromet, "Specialized online application for farmers agrodata.kz launched," Oct. 2020. [Online]. Available: https://kazhydromet.kz/en/post/381
+[10] Apple App Store, "EOSDA Crop Monitoring." [Online]. Available: https://apps.apple.com/app/id1474361532
 
-[11] RSE Kazhydromet, "Agrometeorological forecasts." [Online]. Available: https://kazhydromet.kz/en/agrometeorology/agrometeorologicheskie-prognozy
+[11] EOS Data Analytics, "Account and pricing." [Online]. Available: https://eos.com/user-guide/crop-monitoring/account-and-pricing/
 
-[12] Z. Li, Z. Nie, and G. Li, "Integrating crop modeling and machine learning for the improved prediction of dryland wheat yield," Agronomy, vol. 14, no. 4, art. 777, 2024, doi: 10.3390/agronomy14040777.
+[12] RSE Kazhydromet, "Specialized online application for farmers agrodata.kz launched," Oct. 2020. [Online]. Available: https://kazhydromet.kz/en/post/381
 
-[13] T. Kattenborn et al., "Spatially autocorrelated training and validation samples inflate performance assessment of convolutional neural networks," ISPRS Open J. Photogramm. Remote Sens., vol. 5, art. 100018, 2022, doi: 10.1016/j.ophoto.2022.100018.
+[13] RSE Kazhydromet, "Agrometeorological forecasts." [Online]. Available: https://kazhydromet.kz/en/agrometeorology/agrometeorologicheskie-prognozy
 
-[14] Open-Meteo, "Historical Forecast API." [Online]. Available: https://open-meteo.com/en/docs/historical-forecast-api
+[14] Z. Li, Z. Nie, and G. Li, "Integrating crop modeling and machine learning for the improved prediction of dryland wheat yield," Agronomy, vol. 14, no. 4, art. 777, 2024, doi: 10.3390/agronomy14040777.
 
-[15] Broadcom, "Spring Boot: System requirements." [Online]. Available: https://docs.spring.io/spring-boot/system-requirements.html
+[15] T. Kattenborn et al., "Spatially autocorrelated training and validation samples inflate performance assessment of convolutional neural networks," ISPRS Open J. Photogramm. Remote Sens., vol. 5, art. 100018, 2022, doi: 10.1016/j.ophoto.2022.100018.
 
-[16] Broadcom, "Spring Framework: Task execution and scheduling." [Online]. Available: https://docs.spring.io/spring-framework/reference/integration/scheduling.html
+[16] Open-Meteo, "Historical Forecast API." [Online]. Available: https://open-meteo.com/en/docs/historical-forecast-api
 
-[17] Grain Moisture Forecast System team, "GMF System Technology Comparison," graduation project repository (private), commit 643113d, 2026.
+[17] Broadcom, "Spring Boot: System requirements." [Online]. Available: https://docs.spring.io/spring-boot/system-requirements.html
 
-[18] SciPy, "scipy.integrate.solve_ivp." [Online]. Available: https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html
+[18] Broadcom, "Spring Framework: Task execution and scheduling." [Online]. Available: https://docs.spring.io/spring-framework/reference/integration/scheduling.html
 
-[19] FastAPI, "Features." [Online]. Available: https://fastapi.tiangolo.com/features/
+[19] Grain Moisture Forecast System team, "GMF System Technology Comparison," graduation project repository (private), commit 643113d, 2026.
 
-[20] Hipparchus, "About Hipparchus." [Online]. Available: https://www.hipparchus.org/
+[20] SciPy, "scipy.integrate.solve_ivp." [Online]. Available: https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html
 
-[21] gRPC, "Introduction to gRPC." [Online]. Available: https://grpc.io/docs/what-is-grpc/introduction/
+[21] FastAPI, "Features." [Online]. Available: https://fastapi.tiangolo.com/features/
 
-[22] PostgreSQL Global Development Group, "Constraints." [Online]. Available: https://www.postgresql.org/docs/current/ddl-constraints.html
+[22] Hipparchus, "About Hipparchus." [Online]. Available: https://www.hipparchus.org/
 
-[23] PostGIS Project, "PostGIS." [Online]. Available: https://postgis.net/
+[23] gRPC, "Introduction to gRPC." [Online]. Available: https://grpc.io/docs/what-is-grpc/introduction/
 
-[24] MongoDB, "Geospatial queries." [Online]. Available: https://www.mongodb.com/docs/manual/geospatial-queries/
+[24] PostgreSQL Global Development Group, "Constraints." [Online]. Available: https://www.postgresql.org/docs/current/ddl-constraints.html
 
-[25] Open-Meteo, "Pricing and terms." [Online]. Available: https://open-meteo.com/en/pricing
+[25] PostGIS Project, "PostGIS." [Online]. Available: https://postgis.net/
 
-[26] Vite, "Getting started." [Online]. Available: https://vite.dev/guide/
+[26] MongoDB, "Geospatial queries." [Online]. Available: https://www.mongodb.com/docs/manual/geospatial-queries/
 
-[27] Next.js, "Documentation." [Online]. Available: https://nextjs.org/docs
+[27] Open-Meteo, "Pricing and terms." [Online]. Available: https://open-meteo.com/en/pricing
 
-[28] Docker, "Use Compose in production." [Online]. Available: https://docs.docker.com/compose/how-tos/production/
+[28] Vite, "Getting started." [Online]. Available: https://vite.dev/guide/
 
-[29] Kubernetes, "Installing kubeadm." [Online]. Available: https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/
+[29] Next.js, "Documentation." [Online]. Available: https://nextjs.org/docs
 
-[30] PostgreSQL Global Development Group, "License." [Online]. Available: https://www.postgresql.org/about/licence/
+[30] Meta, "React," source repository and licence. [Online]. Available: https://github.com/facebook/react
 
-[31] W. Wilcke and K. J. Hellevang, "Drying wheat and barley," Univ. of Minnesota Extension. [Online]. Available: https://extension.umn.edu/agriculture/crop-production/small-grains/drying-wheat-and-barley
+[31] Docker, "Use Compose in production." [Online]. Available: https://docs.docker.com/compose/how-tos/production/
 
-[32] EOS Data Analytics, "Account and pricing." [Online]. Available: https://eos.com/user-guide/crop-monitoring/account-and-pricing/
+[32] Kubernetes, "Installing kubeadm." [Online]. Available: https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/install-kubeadm/
 
-[33] Meta, "React," source repository and licence. [Online]. Available: https://github.com/facebook/react
+[33] PostgreSQL Global Development Group, "License." [Online]. Available: https://www.postgresql.org/about/licence/
 
 [34] Grain Moisture Forecast System team, "Existing System Comparison," graduation project repository (private), commit 643113d, 2026.
 
 [35] J. S. Sangha et al., "A pin-based probe for electronic moisture meters to determine moisture content in a single wheat kernel," Plant Methods, vol. 20, art. 89, 2024, doi: 10.1186/s13007-024-01194-3.
 
-Web pages were accessed in October to December 2026.
+Web pages were accessed between October and December 2026.
 
-# Appendix. Control questions
+## Appendix A. Control questions
 
-**Q1. Why these five sources?** Each answers a different design question: S1 the structure "one reading plus weather", S2 what a data-driven method needs and achieves, S3 whether wheat drying data exist near the harvest range, S4 what a commercial product already gives, S5 what a farmer in Kazakhstan gets free today. OneSoil was reviewed by the team earlier but documents no harvest timing or grain moisture function [34]; the pin-probe study of Sangha et al. measures single kernels and does not forecast [35].
+**Q1. Why these five sources?** Each one answers a different question we had. The maize and soybean work shows that one reading and the weather can be enough; the rice study shows what a data-driven method needs; the thesis shows whether wheat drying data exist near the harvest range; EOSDA shows what a commercial product offers; AgroData shows what a farmer in Kazakhstan already gets for free. We also looked at OneSoil, but we found no harvest timing or grain moisture function in it [34], and the probe study by Sangha et al. measures single kernels without forecasting [35].
 
-**Q2. Which limitation most motivates the approach, and which metric proves it is overcome?** No reviewed item gives a field-level moisture forecast for wheat in Kazakhstan from the farmer's reading. MAE and Skill against B0 at 1, 3, 5 and 10 days on held-out seasons would show it; day error shows whether the harvest day is usable. Until field pairs exist, only the software path can be shown, not accuracy.
+**Q2. Which limitation motivates the approach most, and how will we show that it is solved?** The lack of a moisture forecast for a single wheat field that starts from the farmer's reading. MAE and skill against B0 on held-out seasons would show whether our forecast is useful, and the error in days would show whether the harvest day can be trusted. Without field pairs we can only show that the software works.
 
-**Q3. Which matrix criterion weighs most?** K8, fit to C1 and C3: without wheat applicability and without a need for local labels, nothing else can be used in this course.
+**Q3. Which criterion in the matrix matters most?** Fit to the project: the method has to work for wheat and must not require local labelled data that we do not have.
 
-**Q4. How does the baseline show that a more complex solution is needed, and what if the model does not beat it?** B0 is what a farmer implicitly assumes by acting on today's reading. If M1 has Skill of zero or less, the added complexity is not justified at that horizon: it is reported, the reliable horizon is shortened, and ML is not added.
+**Q4. What if the model does not beat the baseline?** B0 is in effect what a farmer assumes when acting on today's reading. If our skill is zero or negative at some horizon, the extra complexity is not justified there. We would report it, show a shorter reliable horizon and not add machine learning.
 
-**Q5. Which component is the highest risk, and what is the fallback?** The weather source: an external service whose free tier is for non-commercial use [25]. If it fails, readings are stored and the last forecast is marked outdated [1]. The model service takes weather through one adapter, so another provider or a paid Open-Meteo plan can replace it without changing the backend.
+**Q5. What is the biggest risk in the stack?** The weather source, because it is an external service and its free tier is for non-commercial use only [27]. If it is unavailable, readings are still saved and the last forecast is marked as outdated [1]. The model service gets weather through one adapter, so we can switch to another provider or a paid plan without touching the backend.
 
-**Q6. Which attractive technology did the constraints rule out?** The satellite and regression approach of S2 reports errors for horizons up to 28 days, longer than any other reviewed item, but needs hundreds of labelled samples that do not exist (C3). Kubernetes was ruled out by the single-host scope and the team size (C5).
+**Q6. Which attractive option did our constraints rule out?** The satellite regression used for rice covers the longest horizon among the sources, but it needs labelled field samples that we do not have. Kubernetes was rejected because we deploy to one server with a team of three.
 
-**Q7. Which claim rests on evidence rather than assumption?** The kubeadm minimum of 2 GB of RAM per machine and 2 CPUs for a control-plane machine comes from the official installation page [29]; the 1.6 to 2.6% RMSE and the 1,620 samples come from the article of Brinkhoff et al. [6].
+**Q7. Which claims rest on documentation or data?** For example, the Kubernetes memory and CPU minimums come from the official installation page [32], and the rice error of 1.6 to 2.6% with 1,620 samples comes from the article by Brinkhoff et al. [7].
 
-# Prior work
+## Appendix B. Prior work
 
-The literature search, the comparison of existing systems, the technology comparison and the evaluation plan were first made in the graduation project before this course [3], [17]. New in this assignment: the selection of five items, the matrix on criteria K1 to K8, the reproducible form of the baselines and the stack table for the capstone MVP.
+The literature search, the comparison of existing systems, the technology comparison and the evaluation plan were first prepared for our graduation project, before this course [3], [19], [34]. For this assignment we selected five items, compared them in Table 1, wrote the baselines in a form that can be reproduced and justified the stack of the capstone MVP.
